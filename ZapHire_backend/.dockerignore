@@ -1,0 +1,11 @@
+target/
+.idea/
+*.iml
+*.iws
+uploads/
+.git/
+.gitignore
+README.md
+docker-compose.yml
+application-dev.properties
+application-prod.properties

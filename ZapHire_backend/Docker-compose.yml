@@ -1,0 +1,72 @@
+
+
+services:
+
+  # ─── MySQL Database ──────────────────────────────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    container_name: zaphire-mysql
+    restart: always
+    environment:
+      MYSQL_DATABASE: zaphire_db
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: zapcom
+      MYSQL_PASSWORD: Zapcom@123
+    ports:
+      - "3307:3306"       # 3307 on host → 3306 in container
+      # (3306 already used by your local MySQL)
+    volumes:
+      - mysql_data:/var/lib/mysql   # data persists across restarts
+    networks:
+      - zaphire-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Spring Boot App ─────────────────────────────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: zaphire-app
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      # Profile
+      - SPRING_PROFILES_ACTIVE=prod
+
+      # Database — points to mysql container (not localhost!)
+      - DB_URL=jdbc:mysql://mysql:3306/zaphire_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      - DB_USERNAME=root
+      - DB_PASSWORD=root
+
+      # JWT
+      - JWT_SECRET=zaphire_super_secret_key_must_be_32chars!!
+      - JWT_EXPIRY_MS=604800000
+
+      # Admin
+      - ADMIN_SECRET_KEY=ZapHire@Admin#2026
+
+      # AWS S3
+      - AWS_ACCESS_KEY_ID=YOUR_ACCESS_KEY
+      - AWS_SECRET_ACCESS_KEY=YOUR_ACCESS_ID
+      - AWS_REGION=eu-north-1
+      - AWS_S3_BUCKET=zaphire-resumes
+
+    depends_on:
+      mysql:
+        condition: service_healthy   # wait for MySQL to be ready
+    networks:
+      - zaphire-network
+
+# ─── Volumes ──────────────────────────────────────────────────────────────────
+volumes:
+  mysql_data:
+
+# ─── Networks ─────────────────────────────────────────────────────────────────
+networks:
+  zaphire-network:
+    driver: bridge
